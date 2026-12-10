@@ -1,0 +1,10 @@
+[
+  {"id":"package-page","name":"depsdev_package","arguments":{"name":"example"}},
+  {"id":"small-page","name":"epss","arguments":{"cve_ids":[],"limit":5}},
+  {"id":"nightly-export","name":"epss","arguments":{"cve_ids":[],"limit":50}},
+  {"id":"catalog","name":"kev_check","arguments":{"cve_ids":[]}},
+  {"id":"detail","name":"nvd_cve","arguments":{"cve_id":"CVE-2099-12345"}},
+  {"id":"batch","name":"osv_batch","arguments":{"packages":[{"name":"example","version":"1.0.0"}]}},
+  {"id":"lookup","name":"osv_query","arguments":{"name":"example","version":"1.0.0"}},
+  {"id":"advisory","name":"osv_vuln","arguments":{"vuln_id":"CVE-2099-12345"}}
+]
