@@ -5,12 +5,14 @@ import json
 import math
 import re
 import sys
+import warnings
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
-from referencing import Registry
+from referencing import Registry, Resource
 from referencing.exceptions import Unresolvable
+from referencing.jsonschema import DRAFT202012
 
 MAX_BYTES = 4 * 1024 * 1024
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
@@ -58,22 +60,25 @@ def label(value):
     return value
 
 
-def check_references(node):
-    # Only accept self-contained snapshots. The empty registry below independently
-    # prevents network and filesystem retrieval during validation.
-    if isinstance(node, list):
-        for item in node:
-            check_references(item)
-    elif isinstance(node, dict):
-        if "$schema" in node and node["$schema"] not in (DIALECT, DIALECT + "#"):
-            raise InputError("expected JSON Schema 2020-12")
-        for key in ("$ref", "$dynamicRef", "$recursiveRef"):
-            if key in node and not (
-                isinstance(node[key], str) and node[key].startswith("#")
-            ):
-                raise InputError("only local fragment references are allowed")
-        for item in node.values():
-            check_references(item)
+def check_references(resource, resolver):
+    # Walk schema positions only. An example or const can contain literal "$ref" data.
+    node = resource.contents
+    if isinstance(node, bool):
+        return
+    if node.get("$schema", DIALECT) not in (DIALECT, DIALECT + "#"):
+        raise InputError("expected JSON Schema 2020-12")
+    for key in ("$ref", "$dynamicRef"):
+        if key not in node:
+            continue
+        ref = node[key]
+        if not ref.startswith("#"):
+            raise InputError("only local fragment references are allowed")
+        target = resolver.lookup(ref).contents
+        if not isinstance(target, (dict, bool)):
+            raise InputError("reference must point to a schema")
+        Draft202012Validator.check_schema(target)
+    for child in resource.subresources():
+        check_references(child, resolver.in_subresource(child))
 
 
 def catalog(document):
@@ -101,8 +106,9 @@ def catalog(document):
         schema = tool.get("inputSchema")
         if not isinstance(schema, dict) or schema.get("type") != "object":
             raise InputError("expected an object inputSchema")
-        check_references(schema)
         Draft202012Validator.check_schema(schema)
+        resource = Resource(schema, DRAFT202012)
+        check_references(resource, Registry().resolver_with_root(resource))
         validators[name] = Draft202012Validator(schema, registry=Registry())
     return validators
 
@@ -142,6 +148,13 @@ def main(argv=None):
         "calls", type=Path, help="reviewed JSON array of {id, name, arguments}"
     )
     args = parser.parse_args(argv)
+    with warnings.catch_warnings():
+        # Python warns about ambiguous character sets and may echo the pattern.
+        warnings.simplefilter("error", FutureWarning)
+        return run(args)
+
+
+def run(args):
     stage = "baseline"
     try:
         before = catalog(read(args.before))
@@ -161,6 +174,7 @@ def main(argv=None):
         ValueError,
         TypeError,
         ArithmeticError,
+        FutureWarning,
         RecursionError,
         re.error,
         SchemaError,

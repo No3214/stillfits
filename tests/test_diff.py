@@ -175,3 +175,31 @@ class Comparison(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertNotIn("PRIVATE-MARKER", result.stderr)
         self.assertEqual(result.stdout, "")
+
+    def test_reference_to_text_is_invalid_input_even_when_the_call_would_match(self):
+        bad = {
+            "type": "object",
+            "title": "PRIVATE-MARKER",
+            "properties": {"q": {"$ref": "#/title"}},
+        }
+        self.run_cli(snapshot(SCHEMA), snapshot(bad), expected=2)
+        self.run_cli(snapshot(bad), snapshot(SCHEMA), expected=2)
+
+    def test_ambiguous_regex_does_not_print_the_pattern(self):
+        schema = {
+            "type": "object",
+            "properties": {"q": {"pattern": "[a&&b]PRIVATE-MARKER"}},
+        }
+        self.run_cli(snapshot(SCHEMA), snapshot(schema), expected=2)
+
+    def test_boolean_reference_remains_valid(self):
+        schema = {
+            "type": "object",
+            "$defs": {"allow": True},
+            "properties": {"q": {"$ref": "#/$defs/allow"}},
+        }
+        self.run_cli(snapshot(SCHEMA), snapshot(schema))
+
+    def test_example_data_can_contain_literal_reference_keys(self):
+        schema = {**SCHEMA, "examples": [{"$ref": "text", "$id": "literal"}]}
+        self.run_cli(snapshot(SCHEMA), snapshot(schema))
