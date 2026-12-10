@@ -1,0 +1,4 @@
+[
+  {"id": "sidebar", "name": "search", "arguments": {"query": "example", "limit": 5}},
+  {"id": "nightly-export", "name": "search", "arguments": {"query": "example", "limit": 50}}
+]

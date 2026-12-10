@@ -1,0 +1,10 @@
+{
+  "tools": [{
+    "name": "search",
+    "inputSchema": {
+      "type": "object",
+      "properties": {"query": {"type": "string"}, "limit": {"type": "integer", "maximum": 20}},
+      "required": ["query"]
+    }
+  }]
+}
